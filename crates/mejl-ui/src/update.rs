@@ -15,6 +15,7 @@ mod overlays;
 mod rules;
 mod screens;
 mod search;
+mod selection;
 
 use std::collections::HashMap;
 
@@ -35,6 +36,7 @@ use crate::keymap::{Binding, Context, Key, KeyName, Resolution};
 use crate::layout::{LayoutMode, MailLayout, Splitter, ratio_for_drag, sidebar_for_drag};
 use crate::picker::{PickItem, PickValue, Picker, PickerKind, QuitChoice};
 use crate::reader::{self, DocInput, DocMode, ReaderDoc};
+use crate::selection::Press;
 use crate::state::Screen;
 use crate::state::{
     AppState, Confirm, ConfirmAction, Focus, Follow, HelpState, ListState, Overlay, ReaderState,
@@ -63,8 +65,12 @@ pub fn update(state: &mut AppState, data: &dyn MailData, event: Event) -> Vec<Cm
             }
         }
         Event::Mouse(m) => state.on_mouse(data, m, &mut cmds),
-        Event::Paste(text) => state.on_paste(data, &text, &mut cmds),
+        Event::Paste(text) => {
+            state.drop_selection();
+            state.on_paste(data, &text, &mut cmds);
+        }
         Event::Resize(w, h) => {
+            state.drop_selection();
             state.size = (w, h);
             state.reader.dirty = true;
         }
@@ -72,6 +78,7 @@ pub fn update(state: &mut AppState, data: &dyn MailData, event: Event) -> Vec<Cm
         Event::Msg(msg) => state.on_msg(data, msg, &mut cmds),
     }
     state.refresh(data, &mut cmds);
+    state.check_selection();
     cmds
 }
 
@@ -192,6 +199,9 @@ impl AppState {
     // ----- keys -----
 
     fn on_key(&mut self, data: &dyn MailData, key: Key, cmds: &mut Vec<Cmd>) {
+        if self.selection_key(data, key, cmds) {
+            return;
+        }
         // Suspend works everywhere: before overlays, text inputs and
         // pending sequences get the key.
         if self.is_suspend_key(key) {
@@ -1282,8 +1292,9 @@ impl AppState {
     fn on_mouse(&mut self, data: &dyn MailData, m: MouseEvent, cmds: &mut Vec<Cmd>) {
         let (x, y) = (m.column, m.row);
         match m.kind {
-            MouseEventKind::Down(MouseButton::Left) => self.click(data, x, y, cmds),
+            MouseEventKind::Down(MouseButton::Left) => self.press(data, x, y, cmds),
             MouseEventKind::Down(MouseButton::Right) => {
+                self.drop_selection();
                 if !self.overlays.is_empty()
                     || !self.pending.is_empty()
                     || self.screen != Screen::Mail
@@ -1322,6 +1333,7 @@ impl AppState {
             }
             MouseEventKind::Drag(MouseButton::Left) => {
                 let Some(splitter) = self.drag else {
+                    self.drag_text(x, y);
                     return;
                 };
                 let layout = self.layout();
@@ -1342,9 +1354,19 @@ impl AppState {
             MouseEventKind::Up(MouseButton::Left) => {
                 if self.drag.take().is_some() {
                     cmds.push(Cmd::SaveLayout(self.panes));
+                    return;
+                }
+                self.drag_text(x, y);
+                match self.press.take() {
+                    Some(p) => self.click(data, p, cmds),
+                    None => self.release_text(data, cmds),
                 }
             }
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                // Screen cells do not move with the text; reader lines do.
+                if self.selection.as_ref().is_some_and(|s| !s.in_reader()) {
+                    self.drop_selection();
+                }
                 let down = m.kind == MouseEventKind::ScrollDown;
                 let step = self.config.wheel_lines.max(1) as isize;
                 let delta = if down { step } else { -step };
@@ -1371,6 +1393,10 @@ impl AppState {
                     Some(Pane::Reader) => {
                         let layout = self.layout();
                         self.scroll_reader(&layout, delta);
+                        let scroll = self.reader.scroll;
+                        if let Some(s) = self.selection.as_mut().filter(|s| s.dragging) {
+                            s.scrolled(scroll);
+                        }
                     }
                     Some(Pane::Sidebar) | None => {}
                 }
@@ -1379,7 +1405,26 @@ impl AppState {
         }
     }
 
-    fn click(&mut self, data: &dyn MailData, x: u16, y: u16, cmds: &mut Vec<Cmd>) {
+    /// Clicks act when the button is let go, so a drag that starts on a
+    /// link selects its text instead of opening it. Pane borders and
+    /// scrollbars have no text and act at once.
+    fn press(&mut self, data: &dyn MailData, x: u16, y: u16, cmds: &mut Vec<Cmd>) {
+        self.drop_selection();
+        let press = Press {
+            x,
+            y,
+            target: self.hits.hit(x, y).cloned(),
+        };
+        match press.target {
+            Some(HitTarget::Splitter(_) | HitTarget::Scrollbar { .. }) => {
+                self.click(data, press, cmds);
+            }
+            _ => self.press = Some(press),
+        }
+    }
+
+    fn click(&mut self, data: &dyn MailData, press: Press, cmds: &mut Vec<Cmd>) {
+        let Press { x, y, target } = press;
         let now = self.clock.now();
         let double = self.last_click.is_some_and(|(t, lx, ly)| {
             lx == x
@@ -1388,7 +1433,6 @@ impl AppState {
                     <= SignedDuration::try_from(self.config.double_click).unwrap_or_default()
         });
         self.last_click = if double { None } else { Some((now, x, y)) };
-        let target = self.hits.hit(x, y).cloned();
         if !self.pending.is_empty() {
             self.pending.clear();
             match target {
@@ -1569,7 +1613,7 @@ impl AppState {
                 }
             }
             Msg::Perf(sample) => self.perf.record(sample),
-            Msg::Tick => {}
+            Msg::Tick => self.pull_selection(),
             Msg::DraftSaved { draft_id, error } => self.draft_saved(&draft_id, error, cmds),
             Msg::Send(report) => self.send_report(report, cmds),
             Msg::EditorDone { draft_id, result } => self.editor_done(&draft_id, result, cmds),

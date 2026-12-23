@@ -178,6 +178,7 @@ impl MailView<'_> {
                 inner.width.saturating_sub(4),
                 sep2 - sep1 - 1 - pad,
             );
+            p.hits.push_text(body);
             let body_index = fields.iter().position(|x| *x == Field::Body).unwrap_or(0);
             p.hits.push(
                 Rect::new(inner.x, body.y, inner.width, body.height),

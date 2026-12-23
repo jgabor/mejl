@@ -10,8 +10,8 @@ expression: hs.text()
 │ ◦ @ Larkspur Suppo│ Read and reply                                                               │annot do the 7th,⋯ │
 │     Lena Okafor (2│ "              Show or hide quoted text                        toggle-quotes │om>          14:02 │
 │   @ Northgate Libr│                                                                              │                   │
-│ Yesterday         │ Hold Shift to select text with the mouse in most terminals.                  │                   │
-│     Priya Raman (5│                                                                              │u take the 14th    │
+│ Yesterday         │ Drag to select text, then Ctrl+C to copy it.                                 │                   │
+│     Priya Raman (5│ Hold Shift for your terminal's own selection.                                │u take the 14th    │
 │   @ Tessellate Wee│                                                                              │ we are set.       │
 │  ⚑  Marco Bellini │                                                                              │                   │
 │ This week         │                                                                              │ whoever is on     │

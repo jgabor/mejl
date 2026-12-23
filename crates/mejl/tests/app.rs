@@ -762,8 +762,8 @@ fn toggling_the_setting_applies_to_the_next_archive_without_a_restart() {
     hs.keys("g ,");
     assert_eq!(*hs.app.state().screen(), Screen::Settings);
     hs.wait_text("the settings row", "Archive reads");
-    // The last row; one step turns it on.
-    hs.keys("G enter");
+    // The row above the last; one step turns it on.
+    hs.keys("G k enter");
     assert!(hs.app.state().config().mark_read_on_archive);
     hs.key("esc");
     assert_eq!(*hs.app.state().screen(), Screen::Mail);
@@ -1402,6 +1402,45 @@ fn copying_a_masked_address_uses_the_clipboard() {
             .masked_emails()
             .iter()
             .any(|m| m.email == copied[0]),
+        "{copied:?}"
+    );
+    hs.quit();
+}
+
+#[test]
+fn text_selected_with_the_mouse_is_copied() {
+    use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let mut hs = Harness::synced(120, 36);
+    let row = hs
+        .app
+        .state()
+        .hit_map()
+        .find(&mejl_ui::HitTarget::ListRow(1))
+        .expect("a second row");
+    // All in one batch, so nothing is drawn between the events.
+    let batch = [
+        (MouseEventKind::Down(MouseButton::Left), row.x),
+        (MouseEventKind::Drag(MouseButton::Left), row.x + 20),
+        (MouseEventKind::Up(MouseButton::Left), row.right() - 1),
+    ]
+    .map(|(kind, column)| {
+        LoopEvent::Input(TimedEvent {
+            event: CEvent::Mouse(MouseEvent {
+                kind,
+                column,
+                row: row.y,
+                modifiers: KeyModifiers::NONE,
+            }),
+            at: Instant::now(),
+        })
+    });
+    hs.app.handle_batch(batch.into()).unwrap();
+    assert!(hs.host.snapshot().copied.is_empty());
+    hs.key("ctrl-c");
+    let copied = hs.host.snapshot().copied;
+    assert_eq!(copied.len(), 1, "{copied:?}");
+    assert!(
+        copied[0].contains("Owen Castillo") && !copied[0].contains('\n'),
         "{copied:?}"
     );
     hs.quit();

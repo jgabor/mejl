@@ -11,7 +11,7 @@
 use std::collections::{HashMap, HashSet};
 
 use jiff::Zoned;
-use mejl_render::{FoldKind, RenderedBody, SpanKind, SpanStyle};
+use mejl_render::{FoldKind, Join, RenderedBody, SpanKind, SpanStyle};
 use ratatui::style::Modifier;
 
 use crate::action::Action;
@@ -54,6 +54,8 @@ pub(crate) struct DocLine {
     pub(crate) spans: Vec<DocSpan>,
     pub(crate) right: Vec<DocSpan>,
     pub(crate) target: Option<HitTarget>,
+    /// Set when the line continues the one above, for copying.
+    pub(crate) join: Option<Join>,
 }
 
 impl DocLine {
@@ -102,6 +104,8 @@ pub(crate) struct SideSection {
 pub(crate) struct ReaderDoc {
     pub(crate) thread: Option<ThreadId>,
     pub(crate) width: usize,
+    /// Columns in front of body text.
+    pub(crate) indent: usize,
     pub(crate) lines: Vec<DocLine>,
     /// First line of each message, in conversation order.
     pub(crate) message_lines: Vec<(EmailId, usize)>,
@@ -487,6 +491,7 @@ pub(crate) fn build(input: &DocInput<'_>) -> ReaderDoc {
     ReaderDoc {
         thread: Some(conv.thread_id.clone()),
         width: w,
+        indent: input.mode.indent(),
         lines,
         message_lines,
         side,
@@ -607,6 +612,7 @@ fn body_lines(
     let g = input.glyphs;
     let full = matches!(input.mode, DocMode::Full { .. });
     let mut i = 0;
+    let mut after_fold = false;
     while i < body.lines.len() {
         if let Some((fi, fold)) = body
             .folds
@@ -641,6 +647,7 @@ fn body_lines(
                 }
                 lines.push(DocLine::new(spans).target(target));
                 i += fold.line_count;
+                after_fold = true;
                 continue;
             }
             for line in &body.lines[i..(i + fold.line_count).min(body.lines.len())] {
@@ -649,7 +656,12 @@ fn body_lines(
             i += fold.line_count;
             continue;
         }
-        lines.push(styled(&body.lines[i], body, indent));
+        let mut line = styled(&body.lines[i], body, indent);
+        if std::mem::take(&mut after_fold) {
+            // The line it continues is not shown.
+            line.join = None;
+        }
+        lines.push(line);
         i += 1;
     }
 }
@@ -672,7 +684,10 @@ fn styled(line: &mejl_render::StyledLine, body: &RenderedBody, indent: &str) -> 
             target,
         });
     }
-    DocLine::new(spans)
+    DocLine {
+        join: line.join,
+        ..DocLine::new(spans)
+    }
 }
 
 fn attachment_lines(

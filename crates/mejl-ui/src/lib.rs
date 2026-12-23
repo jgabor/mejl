@@ -168,6 +168,7 @@ pub mod picker;
 mod reader;
 pub mod rules;
 pub mod search;
+mod selection;
 pub mod settings;
 pub mod state;
 pub mod text;

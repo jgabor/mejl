@@ -24,6 +24,7 @@ impl MailView<'_> {
         let g = &s.config.theme.glyphs;
         let ell = g.ellipsis;
         p.hits.push(r, HitTarget::Pane(Pane::Sidebar));
+        p.hits.push_text(r);
         let title_style = if focused {
             StyleName::PaneTitleFocused
         } else {
@@ -191,6 +192,7 @@ impl MailView<'_> {
         let l = self.layout;
         let focused = s.focus == Focus::List;
         p.hits.push(r, HitTarget::Pane(Pane::List));
+        p.hits.push_text(r);
         let title_style = if focused || l.mode == LayoutMode::Stack {
             StyleName::PaneTitleFocused
         } else {
@@ -432,6 +434,7 @@ impl MailView<'_> {
             }
         }
         self.doc_lines(p, r, &s.reader.doc.lines, s.reader.scroll);
+        p.hits.push_reader_text(r);
         if focused {
             p.cursor = Some(Position::new(r.x, r.y));
         }
@@ -477,10 +480,12 @@ impl MailView<'_> {
             );
         }
         self.doc_lines(p, r, &s.reader.doc.lines, s.reader.scroll);
+        p.hits.push_reader_text(r);
         p.cursor = Some(Position::new(r.x, r.y));
         let Some(side) = l.side else {
             return;
         };
+        p.hits.push_text(side);
         let border = p.style(StyleName::Border);
         let sep_x = side.x.saturating_sub(1);
         let right_x = side.right();

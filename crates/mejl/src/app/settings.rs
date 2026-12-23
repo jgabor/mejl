@@ -188,6 +188,7 @@ impl Settings {
             undo_send: Duration::from_secs(u64::from(ui.undo_send_seconds)),
             remote_images: ui.remote_images == RemoteImages::On,
             mark_read_on_archive: ui.mark_read_on_archive,
+            copy_on_select: ui.copy_on_select,
             mark_read_delay: Duration::from_millis(u64::from(ui.mark_read_delay_ms)),
             presets: setup.presets,
             user_keys: setup.user,
@@ -289,6 +290,7 @@ fn set_in_config(c: &mut Config, setting: &Setting) {
         }
         Setting::MarkReadDelay(d) => ui.mark_read_delay_ms = delay_ms(*d),
         Setting::MarkReadOnArchive(b) => ui.mark_read_on_archive = *b,
+        Setting::CopyOnSelect(b) => ui.copy_on_select = *b,
     }
 }
 
@@ -311,6 +313,7 @@ fn key_value(setting: &Setting) -> (&'static str, Item) {
         Setting::RemoteImages(b) => ("remote_images", value(if *b { "on" } else { "off" })),
         Setting::MarkReadDelay(d) => ("mark_read_delay_ms", value(i64::from(delay_ms(*d)))),
         Setting::MarkReadOnArchive(b) => ("mark_read_on_archive", value(*b)),
+        Setting::CopyOnSelect(b) => ("copy_on_select", value(*b)),
     }
 }
 
@@ -715,6 +718,8 @@ mod tests {
         );
         let out = edit_text("", &Setting::MarkReadOnArchive(true)).unwrap();
         assert!(config::parse(&out).unwrap().config.ui.mark_read_on_archive);
+        let out = edit_text("", &Setting::CopyOnSelect(true)).unwrap();
+        assert!(config::parse(&out).unwrap().config.ui.copy_on_select);
         let out = edit_text("", &Setting::Preset("vim".into())).unwrap();
         assert_eq!(config::parse(&out).unwrap().config.ui.preset, "vim");
     }

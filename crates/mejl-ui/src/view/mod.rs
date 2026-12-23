@@ -17,7 +17,7 @@ mod search;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use ratatui::symbols::merge::MergeStrategy;
 
 use crate::action::Action;
@@ -28,6 +28,7 @@ use crate::hit::{HitMap, HitTarget};
 use crate::keymap::{Context, KeySeq};
 use crate::layout::{LayoutMode, MailLayout};
 use crate::reader::DocSpan;
+use crate::selection::{Joiner, Selection, Source, row_cells};
 use crate::state::{AppState, Focus, Overlay, Screen};
 use crate::text::{truncate, width};
 use crate::theme::{StyleName, Theme};
@@ -51,8 +52,20 @@ pub fn draw(state: &mut AppState, data: &dyn MailData, frame: &mut Frame<'_>) {
 /// Draws a frame.
 pub fn render(state: &AppState, data: &dyn MailData, frame: &mut Frame<'_>) -> RenderOutput {
     let area = frame.area();
+    let out = paint(state, data, area, frame.buffer_mut());
+    if let Some(selection) = &state.selection {
+        highlight(state, selection, frame.buffer_mut());
+    }
+    if let Some(pos) = out.cursor {
+        frame.set_cursor_position(pos);
+    }
+    out
+}
+
+/// Draws everything but the text selection into `buf`.
+fn paint(state: &AppState, data: &dyn MailData, area: Rect, buf: &mut Buffer) -> RenderOutput {
     let mut p = Painter {
-        buf: frame.buffer_mut(),
+        buf,
         theme: &state.config.theme,
         hits: HitMap::new(),
         cursor: None,
@@ -77,6 +90,11 @@ pub fn render(state: &AppState, data: &dyn MailData, frame: &mut Frame<'_>) -> R
         data,
         layout: &layout,
     };
+    if state.screen != Screen::Mail {
+        // Every other screen is one box. Screens with columns add theirs
+        // on top.
+        p.hits.push_text(screens::inner_of(layout.frame));
+    }
     match state.screen {
         Screen::Mail => mail.draw(&mut p),
         Screen::Compose => mail.compose(&mut p),
@@ -93,11 +111,88 @@ pub fn render(state: &AppState, data: &dyn MailData, frame: &mut Frame<'_>) -> R
         p.cursor = Some(Position::new(layout.status.x + 1, layout.status.y));
     }
     let Painter { hits, cursor, .. } = p;
-    let cursor = cursor.filter(|_| state.config.accessible);
-    if let Some(pos) = cursor {
-        frame.set_cursor_position(pos);
+    RenderOutput {
+        hits,
+        cursor: cursor.filter(|_| state.config.accessible),
     }
-    RenderOutput { hits, cursor }
+}
+
+/// Marks the selected cells.
+fn highlight(state: &AppState, sel: &Selection, buf: &mut Buffer) {
+    let style = state.config.theme.style(StyleName::Selection);
+    let area = sel.area.intersection(buf.area);
+    let top = if sel.in_reader() {
+        state.reader.scroll
+    } else {
+        0
+    };
+    for y in area.y..area.bottom() {
+        let Some((from, to)) = sel.columns(top + usize::from(y - area.y)) else {
+            continue;
+        };
+        let cells: Vec<(u16, u16)> = row_cells(buf, area, y, from, to).collect();
+        for x in cells.into_iter().flat_map(|(x, w)| x..x + w) {
+            let Some(cell) = buf.cell_mut((x, y)) else {
+                continue;
+            };
+            // Text that is reversed already, such as the cursor row, turns
+            // back, or the selection would not show on it.
+            let twice = cell.modifier.contains(Modifier::REVERSED)
+                && style.add_modifier.contains(Modifier::REVERSED);
+            cell.set_style(style);
+            if twice {
+                cell.modifier.remove(Modifier::REVERSED);
+            }
+        }
+    }
+}
+
+/// The text a selection covers.
+///
+/// Nothing is kept from the last frame: the text is painted again from the
+/// current state, so it is right even when the last drag was not drawn.
+/// Reader lines are painted one by one, so lines off screen work too.
+pub(crate) fn selected_text(state: &AppState, data: &dyn MailData, sel: &Selection) -> String {
+    let mut out = Joiner::default();
+    let (start, end) = sel.ends();
+    match &sel.source {
+        Source::Screen(_) => {
+            let screen = Rect::new(0, 0, state.size.0, state.size.1);
+            let mut buf = Buffer::empty(screen);
+            paint(state, data, screen, &mut buf);
+            let area = sel.area.intersection(screen);
+            for y in area.y..area.bottom() {
+                if let Some(columns) = sel.columns(usize::from(y - area.y)) {
+                    out.push(&buf, area, y, columns, 0, None);
+                }
+            }
+        }
+        Source::Reader(doc) => {
+            let layout = state.layout();
+            let mail = MailView {
+                state,
+                data,
+                layout: &layout,
+            };
+            let row = Rect::new(0, 0, sel.area.width, 1);
+            for (i, line) in doc.lines.iter().enumerate().take(end.0 + 1).skip(start.0) {
+                let Some(columns) = sel.columns(i) else {
+                    continue;
+                };
+                let mut buf = Buffer::empty(row);
+                let mut p = Painter {
+                    buf: &mut buf,
+                    theme: &state.config.theme,
+                    hits: HitMap::new(),
+                    cursor: None,
+                    clip: row,
+                };
+                mail.doc_lines(&mut p, row, std::slice::from_ref(line), 0);
+                out.push(&buf, row, 0, columns, doc.indent, line.join);
+            }
+        }
+    }
+    out.finish()
 }
 
 /// Writes styled text into the buffer and records hit regions.

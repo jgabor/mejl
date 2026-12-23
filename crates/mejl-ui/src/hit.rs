@@ -85,10 +85,21 @@ pub enum HitTarget {
     Backdrop,
 }
 
+/// A block of text the mouse can select. A drag stays inside the one it
+/// started in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextArea {
+    /// The cells.
+    pub rect: Rect,
+    /// It shows the reader document, whose text can scroll.
+    pub reader: bool,
+}
+
 /// The regions recorded while drawing one frame.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HitMap {
     regions: Vec<(Rect, HitTarget)>,
+    text: Vec<TextArea>,
 }
 
 impl HitMap {
@@ -102,6 +113,39 @@ impl HitMap {
         if area.width > 0 && area.height > 0 {
             self.regions.push((area, target));
         }
+    }
+
+    /// Records a popup: its box swallows clicks and its inside is text.
+    pub fn push_popup(&mut self, area: Rect) {
+        self.push(area, HitTarget::Popup);
+        self.push_text(Rect::new(
+            area.x.saturating_add(1),
+            area.y.saturating_add(1),
+            area.width.saturating_sub(2),
+            area.height.saturating_sub(2),
+        ));
+    }
+
+    /// Records an area of text. Later areas are on top of earlier ones.
+    pub fn push_text(&mut self, rect: Rect) {
+        self.push_area(rect, false);
+    }
+
+    /// Records the area that shows the reader document.
+    pub fn push_reader_text(&mut self, rect: Rect) {
+        self.push_area(rect, true);
+    }
+
+    fn push_area(&mut self, rect: Rect, reader: bool) {
+        if rect.width > 0 && rect.height > 0 {
+            self.text.push(TextArea { rect, reader });
+        }
+    }
+
+    /// The top-most text area at a cell.
+    pub fn text_area(&self, x: u16, y: u16) -> Option<TextArea> {
+        let p = Position::new(x, y);
+        self.text.iter().rev().find(|a| a.rect.contains(p)).copied()
     }
 
     /// The top-most target at a cell.
@@ -167,5 +211,17 @@ mod tests {
             map.find(&HitTarget::ListRow(2)),
             Some(Rect::new(0, 2, 10, 1))
         );
+    }
+
+    #[test]
+    fn popups_cover_the_text_below() {
+        let mut map = HitMap::new();
+        map.push_reader_text(Rect::new(0, 0, 20, 10));
+        map.push_popup(Rect::new(4, 2, 10, 5));
+        let popup = map.text_area(5, 3).unwrap();
+        assert_eq!(popup.rect, Rect::new(5, 3, 8, 3));
+        assert!(!popup.reader);
+        assert!(map.text_area(1, 1).unwrap().reader);
+        assert_eq!(map.text_area(30, 1), None);
     }
 }

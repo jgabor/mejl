@@ -20,7 +20,7 @@ use crate::theme::StyleName;
 /// One part of a line: text and style.
 type Part = (String, StyleName);
 
-fn inner_of(r: Rect) -> Rect {
+pub(super) fn inner_of(r: Rect) -> Rect {
     Rect::new(
         r.x + 1,
         r.y + 1,
@@ -706,6 +706,8 @@ impl MailView<'_> {
                 inner.right().saturating_sub(split_x + 1),
                 body.height,
             );
+            p.hits.push_text(body);
+            p.hits.push_text(right);
             self.rules_right(p, r, block.as_ref(), right, fr);
         } else if r.pane == RulesPane::Form {
             self.rules_form(p, r, body);
@@ -1242,6 +1244,9 @@ impl MailView<'_> {
             (area.x, area.width)
         };
         if both {
+            for (x, w) in [(area.x, preview_w), (dx, dw)] {
+                p.hits.push_text(Rect::new(x, body_top, w, body_h as u16));
+            }
             p.separator(
                 area.x + preview_w,
                 sep,

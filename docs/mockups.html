@@ -243,6 +243,7 @@ figure.window {
         <li>Click a row to select and preview it. Double click opens it. Click the marker column to toggle selection.</li>
         <li>The wheel scrolls the pane under the pointer. The thumb on the list border shows the position.</li>
         <li>Drag either vertical border to resize panes. The ratio is saved.</li>
+        <li>Drag over text to select it, kept to one pane. <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it and <kbd>Esc</kbd> clears it.</li>
         <li>Click a mailbox, a hint in the bottom bar, or right click a row for the actions menu (the same menu as <kbd>;</kbd>).</li>
       </ul>
     </div>
@@ -290,7 +291,7 @@ figure.window {
       <h3>Keys</h3>
       <p><kbd>Tab</kbd>/<kbd>Shift-Tab</kbd> next or previous field. <kbd>Ctrl-o</kbd> is the compose prefix: <kbd>s</kbd> send, <kbd>a</kbd> attach, <kbd>m</kbd> new mask, <kbd>e</kbd> edit in <code>$EDITOR</code>, <kbd>p</kbd> preview, <kbd>d</kbd> discard. <kbd>Ctrl-s</kbd> saves. <kbd>Ctrl-Enter</kbd> sends on terminals with the kitty keyboard protocol, or tmux with extended keys, and is never the only way. <kbd>Esc</kbd> leaves the field, and a second <kbd>Esc</kbd> closes compose and keeps the draft. Alt keys are left out on purpose, because over SSH and tmux they can arrive as Esc plus a letter.</p>
       <h3>Mouse</h3>
-      <p>Click a field to focus it, click a picker row to choose it, and click an attachment's remove hint. The body is a normal text field. Hold Shift to select text natively in kitty and Ghostty.</p>
+      <p>Click a field to focus it, click a picker row to choose it, and click an attachment's remove hint. The body is a normal text field. Drag to select text and <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy it. Hold Shift for the terminal's own selection in kitty and Ghostty.</p>
     </div>
   </div>
 </section>

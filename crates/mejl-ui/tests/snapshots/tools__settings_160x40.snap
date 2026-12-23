@@ -13,13 +13,13 @@ expression: hs.text()
 │  Remote images   off                 whether the browser view may load remote images                                                                         │
 │  Mark read       on open             how long a conversation is open before it is marked read                                                                │
 │  Archive reads   off                 archiving a conversation also marks it read; undo brings it back unread                                                 │
+│  Copy on select  off                 copy selected text without Ctrl+C                                                                                       │
 │                                                                                                                                                              │
 │  Layout          auto   (set in the config file)                                                                                                             │
 │  Accessible mode off   (set in the config file)                                                                                                              │
 │  Hint bar        on   (set in the config file)                                                                                                               │
 │                                                                                                                                                              │
 │  Changes are written to the config file and apply at once.                                                                                                   │
-│                                                                                                                                                              │
 │                                                                                                                                                              │
 │                                                                                                                                                              │
 │                                                                                                                                                              │

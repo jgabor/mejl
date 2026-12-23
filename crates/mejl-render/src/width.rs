@@ -7,7 +7,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{Span, SpanStyle, StyledLine};
+use crate::{Join, Span, SpanStyle, StyledLine};
 
 /// Shown in place of a grapheme that is wider than the whole line, which
 /// only happens at widths below 2.
@@ -23,6 +23,7 @@ pub(crate) fn str_width(s: &str) -> usize {
 pub(crate) struct LineBuilder {
     spans: Vec<Span>,
     width: usize,
+    join: Option<Join>,
 }
 
 impl LineBuilder {
@@ -65,7 +66,10 @@ impl LineBuilder {
                 break;
             }
         }
-        StyledLine { spans: self.spans }
+        StyledLine {
+            spans: self.spans,
+            join: self.join,
+        }
     }
 }
 
@@ -103,7 +107,7 @@ fn cells(spans: &[Span]) -> Vec<Cell<'_>> {
 /// dropped. Runs of spaces inside a line are kept, so plain text alignment
 /// survives; spaces at a wrap point are dropped. Words longer than a line
 /// are split between graphemes. An empty `content` yields one line holding
-/// only the prefix.
+/// only the prefix. Every line after the first carries a [`Join`].
 pub(crate) fn wrap(
     content: &[Span],
     first_prefix: &[Span],
@@ -119,11 +123,22 @@ pub(crate) fn wrap(
     let (cont_w, cont_ok) = fit(cont_prefix);
 
     let mut out = Vec::new();
-    let new_line = |first: bool| {
+    let first_line = || {
         let mut b = LineBuilder::default();
-        if first && first_ok {
+        if first_ok {
             b.push_spans(first_prefix);
-        } else if !first && cont_ok {
+        }
+        b
+    };
+    let next_line = |space: bool| {
+        let mut b = LineBuilder {
+            join: Some(Join {
+                space,
+                prefix: cont_w,
+            }),
+            ..LineBuilder::default()
+        };
+        if cont_ok {
             b.push_spans(cont_prefix);
         }
         b
@@ -131,7 +146,7 @@ pub(crate) fn wrap(
     let avail = |first: bool| width - if first { first_w } else { cont_w };
 
     let cells = cells(content);
-    let mut line = new_line(true);
+    let mut line = first_line();
     let mut first = true;
     // Content width on the current line, without the prefix.
     let mut used = 0usize;
@@ -163,7 +178,7 @@ pub(crate) fn wrap(
             continue;
         }
         if used > 0 {
-            out.push(std::mem::replace(&mut line, new_line(false)).finish());
+            out.push(std::mem::replace(&mut line, next_line(true)).finish());
             first = false;
             used = 0;
             if word_w <= avail(false) {
@@ -181,7 +196,7 @@ pub(crate) fn wrap(
         for cell in word {
             let room = avail(first);
             if used + cell.width > room && used > 0 {
-                out.push(std::mem::replace(&mut line, new_line(false)).finish());
+                out.push(std::mem::replace(&mut line, next_line(false)).finish());
                 first = false;
                 used = 0;
             }
@@ -213,11 +228,23 @@ pub(crate) fn clamp(line: StyledLine, width: usize) -> Vec<StyledLine> {
         return vec![line];
     }
     let mut out = Vec::new();
-    let mut cur = LineBuilder::default();
+    let mut cur = LineBuilder {
+        join: line.join,
+        ..LineBuilder::default()
+    };
+    let mut after_space = false;
     for cell in cells(&line.spans) {
         if cur.width() + cell.width > width && cur.width() > 0 {
-            out.push(std::mem::take(&mut cur).finish());
+            let next = LineBuilder {
+                join: Some(Join {
+                    space: after_space,
+                    prefix: 0,
+                }),
+                ..LineBuilder::default()
+            };
+            out.push(std::mem::replace(&mut cur, next).finish());
         }
+        after_space = cell.is_space();
         if cell.width > width {
             cur.push_measured(TOO_WIDE, 1, cell.style);
         } else {
@@ -324,15 +351,48 @@ mod tests {
         }
     }
 
+    fn joins(lines: &[StyledLine]) -> Vec<Option<(bool, usize)>> {
+        lines
+            .iter()
+            .map(|l| l.join.map(|j| (j.space, j.prefix)))
+            .collect()
+    }
+
+    #[test]
+    fn wrapped_lines_say_how_to_join_them() {
+        let prefix = plain("> ");
+        let lines = wrap(
+            &plain("see https://example.com/abc now"),
+            &prefix,
+            &prefix,
+            14,
+        );
+        assert_eq!(
+            texts(&lines),
+            ["> see", "> https://exam", "> ple.com/abc", "> now"]
+        );
+        assert_eq!(
+            joins(&lines),
+            [None, Some((true, 2)), Some((false, 2)), Some((true, 2))]
+        );
+        // A prefix that was dropped leaves nothing to cut.
+        let lines = wrap(&plain("abcdef"), &plain(">>>> "), &plain(">>>> "), 4);
+        assert_eq!(joins(&lines), [None, Some((false, 0))]);
+    }
+
     #[test]
     fn clamp_splits_only_when_needed() {
         let line = StyledLine {
             spans: plain("abcdef"),
+            join: None,
         };
         assert_eq!(clamp(line.clone(), 6), vec![line.clone()]);
-        assert_eq!(texts(&clamp(line, 4)), ["abcd", "ef"]);
+        let split = clamp(line, 4);
+        assert_eq!(texts(&split), ["abcd", "ef"]);
+        assert_eq!(joins(&split), [None, Some((false, 0))]);
         let wide = StyledLine {
             spans: plain("中中中"),
+            join: None,
         };
         assert_eq!(texts(&clamp(wide, 3)), ["中", "中", "中"]);
     }
