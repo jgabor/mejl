@@ -105,7 +105,7 @@ Legacy-encoding traps that the default keymap must avoid (inferred from how C0 c
 | Hyperlinks in tmux | OSC 8 supported since 3.4 (verified) | OK |
 | Zellij | Kitty keyboard support has open bugs with Alt+Shift (verified: [#5191](https://github.com/zellij-org/zellij/issues/5191)); width can mismatch the host (verified: Quast) | Same legacy-safe keymap. Guard cells |
 | GNU screen | Old, limited. Corrupts on long OSC 8 URLs (verified: OSC 8 gist) | Detect `STY`, disable OSC 8 and images |
-| SSH | Extra RTT on every probe; `TERM_PROGRAM` often missing; OSC 52 is the only clipboard path; notifications via OSC work, desktop D-Bus does not | Cached caps, generous probe timeout, OSC 52 + OSC 9/99/777 preferred over `notify-rust` when `SSH_TTY` is set |
+| SSH | Extra RTT on every probe; `TERM_PROGRAM` often missing; OSC 52 is the only clipboard path; notifications via OSC work, desktop D-Bus does not | Cached caps, generous probe timeout, OSC 52 + OSC 9/99/777 preferred over `notify-rust` when `SSH_CONNECTION` is set |
 
 ## Input design
 

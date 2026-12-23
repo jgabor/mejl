@@ -4,7 +4,7 @@
 //!
 //! - The environment ([`from_env`]): `COLORTERM` for truecolor, `NO_COLOR`,
 //!   `TERM`, `TERM_PROGRAM`, multiplexers (`TMUX`, `ZELLIJ`, `STY`) and
-//!   `SSH_TTY`. Free and instant.
+//!   `SSH_CONNECTION`. Free and instant.
 //! - One burst of queries written to the terminal ([`probe_tty`]): the kitty
 //!   keyboard flags (`CSI ? u`), synchronized output (DECRQM 2026), the
 //!   theme mode (`CSI ? 996 n`), the background colour (OSC 11) and the
@@ -200,7 +200,7 @@ pub fn from_env(env: &Env) -> Capabilities {
         term,
         term_program: env.non_empty(var::TERM_PROGRAM).map(str::to_owned),
         multiplexer,
-        ssh: env.non_empty(var::SSH_TTY).is_some(),
+        ssh: env.non_empty(var::SSH_CONNECTION).is_some(),
         ..Capabilities::default()
     }
 }
@@ -751,7 +751,7 @@ mod tests {
             ("TERM", "xterm-kitty"),
             ("TERM_PROGRAM", "kitty"),
             ("TMUX", "/tmp/tmux-1/default,1,0"),
-            ("SSH_TTY", "/dev/pts/3"),
+            ("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22"),
         ]);
         let caps = from_env(&env);
         assert!(caps.truecolor);
@@ -762,6 +762,18 @@ mod tests {
         assert!(caps.clipboard_note().contains("set-clipboard"));
         assert_eq!(caps.probe, ProbeStatus::NotRun);
         assert_eq!(caps.kitty_keyboard, Support::Unknown);
+    }
+
+    #[test]
+    fn a_tmux_started_over_ssh_and_attached_here_is_local() {
+        // tmux clears SSH_CONNECTION on that attach and leaves SSH_TTY.
+        let env = Env::from_pairs([
+            ("TMUX", "/tmp/tmux-1/default,1,0"),
+            ("SSH_TTY", "/dev/pts/3"),
+        ]);
+        let caps = from_env(&env);
+        assert!(!caps.ssh);
+        assert!(caps.clipboard_note().contains("desktop clipboard"));
     }
 
     #[test]
