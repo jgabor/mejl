@@ -279,6 +279,8 @@ pub enum Setting {
     MarkReadDelay(Duration),
     /// Archiving also marks the mail read.
     MarkReadOnArchive(bool),
+    /// Copy on select.
+    CopyOnSelect(bool),
 }
 
 /// Which local data changed.

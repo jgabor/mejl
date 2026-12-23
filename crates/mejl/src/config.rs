@@ -22,6 +22,7 @@
 //! | `ui.mark_read_on_archive` | `false` | Archiving a conversation also marks it read |
 //! | `ui.remote_images` | `off` | `off` or `on` |
 //! | `ui.mouse` | `true` | Capture the mouse. `false` keeps the terminal's own text selection |
+//! | `ui.copy_on_select` | `false` | Copy text when the mouse button lets go of it, without Ctrl+C |
 //! | `keys` | empty | Key overrides on top of any preset, `[keys.<context>] "key" = "action"`, checked by the UI |
 //! | `presets.<name>.base` | `fastmail` | The built-in preset a custom preset changes |
 //! | `presets.<name>.keys` | empty | A custom preset's changes, same syntax as `[keys]` |
@@ -227,6 +228,8 @@ pub struct UiSettings {
     pub remote_images: RemoteImages,
     /// Capture the mouse.
     pub mouse: bool,
+    /// Copy text when the mouse button lets go of it.
+    pub copy_on_select: bool,
 }
 
 impl Default for UiSettings {
@@ -241,6 +244,7 @@ impl Default for UiSettings {
             mark_read_on_archive: false,
             remote_images: RemoteImages::Off,
             mouse: true,
+            copy_on_select: false,
         }
     }
 }
@@ -465,6 +469,7 @@ const UI_KEYS: &[&str] = &[
     "mark_read_on_archive",
     "remote_images",
     "mouse",
+    "copy_on_select",
 ];
 const SYNC_KEYS: &[&str] = &["push", "poll_interval_secs", "prefetch", "body_cache_mb"];
 
@@ -828,6 +833,8 @@ pub fn example_config() -> String {
 # remote_images = "off"
 # Capture the mouse. false keeps the terminal's own text selection.
 # mouse = {mouse}
+# Copy text when you let go of the mouse. false waits for Ctrl+C.
+# copy_on_select = {copy_on_select}
 
 # Key overrides per context: global, list, reader, sidebar or help.
 # Check them with `mejl keys --check`.
@@ -866,6 +873,7 @@ pub fn example_config() -> String {
         mark = ui.mark_read_delay_ms,
         mark_archive = ui.mark_read_on_archive,
         mouse = ui.mouse,
+        copy_on_select = ui.copy_on_select,
         push = sync.push,
         poll = sync.poll_interval_secs,
         prefetch = sync.prefetch,
@@ -916,6 +924,7 @@ mark_read_delay_ms = 1500
 mark_read_on_archive = true
 remote_images = "on"
 mouse = false
+copy_on_select = true
 
 [keys.list]
 "ctrl-n" = "next"
@@ -941,6 +950,7 @@ body_cache_mb = 512
         assert_eq!(c.ui.density, Density::Compact);
         assert_eq!(c.ui.remote_images, RemoteImages::On);
         assert!(!c.ui.mouse);
+        assert!(c.ui.copy_on_select);
         assert_eq!(c.ui.mark_read_delay_ms, 1500);
         assert!(c.ui.mark_read_on_archive);
         let list = c.keys["list"].as_table().unwrap();

@@ -210,21 +210,32 @@ fn reflow(source: &[String], infos: &[LineInfo<'_>], c: &classify::Classified) -
 
 /// Lines that are aligned columns or rules rather than prose: two spaces
 /// in a row after the indent, or no letters or digits at all.
-fn is_layout_line(line: &str) -> bool {
+pub(crate) fn is_layout_line(line: &str) -> bool {
     let t = line.trim();
     t.contains("  ") || !t.chars().any(char::is_alphanumeric)
 }
 
 fn is_list_item(line: &str) -> bool {
+    list_marker_len(line) > 0
+}
+
+/// Bytes from the list marker at the start of `line`, after any indent, to
+/// the item's text. 0 when there is no marker.
+pub(crate) fn list_marker_len(line: &str) -> usize {
     let t = line.trim_start();
-    if ["- ", "* ", "+ ", "\u{2022} "]
+    let marker = ["-", "*", "+", "\u{2022}"]
         .iter()
-        .any(|m| t.starts_with(m))
-    {
-        return true;
-    }
-    let digits = t.bytes().take_while(u8::is_ascii_digit).count();
-    digits > 0 && (t[digits..].starts_with(". ") || t[digits..].starts_with(") "))
+        .find(|m| t.starts_with(**m))
+        .map(|m| m.len())
+        .or_else(|| {
+            let digits = t.bytes().take_while(u8::is_ascii_digit).count();
+            (digits > 0 && t[digits..].starts_with(['.', ')'])).then_some(digits + 1)
+        });
+    let Some(marker) = marker else {
+        return 0;
+    };
+    let spaces = t[marker..].len() - t[marker..].trim_start_matches(' ').len();
+    if spaces == 0 { 0 } else { marker + spaces }
 }
 
 /// Splits the `>` prefix off a line. Spaces between the `>` characters are

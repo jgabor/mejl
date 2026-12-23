@@ -213,6 +213,7 @@ Layers, from always-on to on-demand:
 | Click on checkbox column | Toggle selection (same as `x`) | Shift+click range is often eaten by the terminal for selection (see below), so offer Ctrl+click or a "range from last" action (inferred) |
 | Wheel | Scroll the pane under the pointer, not the focused pane | 3 rows per notch is a common default (unverified). Coalesce bursts into one scroll per frame |
 | Drag splitter | Resize panes, store ratio in state file | Needs mode 1002 (button-event tracking) |
+| Drag over text | Select it, kept to the pane, column or popup it started in. Ctrl+C copies, Esc clears. In the reader the selection follows the text and can scroll past the screen | Clicks act on release, so a drag from a link does not open it. `copy_on_select = true` copies on release |
 | Click sidebar mailbox | Switch mailbox | |
 | Click hint bar entry | Run that command | btop's "highlighted key is clickable" pattern (verified) |
 | Click link footnote marker or URL | Open with `open` crate (5.4.5) or copy | OSC 8 links are handled by the terminal itself, usually with Ctrl or Cmd click (unverified per terminal) |
@@ -221,7 +222,7 @@ Layers, from always-on to on-demand:
 
 ### Terminal realities
 
-- **Mouse capture steals text selection.** Most terminals let the user bypass capture by holding Shift: kitty documents "You can select text with kitty even when a terminal program has grabbed the mouse by holding down the Shift key" (verified: [kitty overview](https://sw.kovidgoyal.net/kitty/overview/)); Ghostty's `mouse-shift-capture` defaults to false so Shift is not sent to the app and extends the selection (verified: [Ghostty config](https://ghostty.org/docs/config/reference)). Others (unverified). mejl should state this in `?` help and offer `mouse = false` for users who prefer native selection. Also offer `y` copy actions so selection is rarely needed.
+- **Mouse capture steals text selection.** Most terminals let the user bypass capture by holding Shift: kitty documents "You can select text with kitty even when a terminal program has grabbed the mouse by holding down the Shift key" (verified: [kitty overview](https://sw.kovidgoyal.net/kitty/overview/)); Ghostty's `mouse-shift-capture` defaults to false so Shift is not sent to the app and extends the selection (verified: [Ghostty config](https://ghostty.org/docs/config/reference)). Others (unverified). That selection runs straight across every pane, so mejl also has its own: a drag selects inside one pane. `?` help states both, and `mouse = false` is there for users who prefer native selection.
 - **crossterm's `EnableMouseCapture` enables 1000, 1002, 1003, 1015 and 1006** (verified: [crossterm 0.29 event.rs](https://github.com/crossterm-rs/crossterm/blob/0.29/src/event.rs)). 1003 reports every motion. mejl should write its own enable sequence (`?1000h ?1002h ?1006h`) unless hover is on, and still coalesce `Moved`/`Drag` events to one per frame (inferred).
 - **tmux** needs `set -g mouse on` to forward mouse events to apps (unverified default; widely documented).
 
@@ -589,9 +590,11 @@ Vim preset differences: `j`/`k` scroll in the reader and `J`/`K` move between co
 ### Mouse behaviours
 
 - Enabled by default with modes 1000, 1002 and 1006; no motion tracking. `mouse = false` disables capture entirely; `mouse.hover = true` adds 1003.
-- Click selects and previews; double click opens; click on the select column toggles selection; wheel scrolls the pane under the pointer; drag on pane borders resizes; click on mailboxes, hint bar entries, fold markers, footnote markers and attachment names acts on them; right click opens the actions menu.
+- Clicks act when the button is let go. Click selects and previews; double click opens; click on the select column toggles selection; wheel scrolls the pane under the pointer; drag on pane borders resizes; click on mailboxes, hint bar entries, fold markers, footnote markers and attachment names acts on them; right click opens the actions menu.
 - Every clickable label shows its key (btop pattern), so the mouse teaches the keyboard.
-- Help text notes "hold Shift to select text" for kitty and Ghostty (verified above), and `Y` copy actions remove most need for text selection.
+- Drag over text selects it and Ctrl+C copies it. The text is read back by painting the state again, not from the last frame. Lines mejl wrapped are joined: exact for plain text and footnote URLs, and for HTML by the rule that the next word would not have fit, because html2text does not report its breaks.
+- Any other key or click clears the selection. The wheel moves a reader selection with its text and clears any other.
+- Help text also notes "hold Shift" for the terminal's own selection (verified for kitty and Ghostty above).
 
 ### Theme approach
 

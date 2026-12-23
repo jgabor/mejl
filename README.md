@@ -93,6 +93,7 @@ mark_read_on_archive = false  # archiving a conversation also marks it read
 prefer_html = false       # show the HTML part when a message has both
 remote_images = "off"     # never load remote images unless you turn this on
 mouse = true              # false keeps your terminal's own text selection
+copy_on_select = false    # copy text when you let go of the mouse, without Ctrl+C
 
 [sync]
 push = true               # new mail arrives over push
@@ -125,6 +126,12 @@ The default keys follow Fastmail's web shortcuts, so they are what you know from
 | `q` | Back, then quit |
 
 Prefer Gmail's keys or vim keys? Set `preset = "gmail"` or `preset = "vim"`. Gmail's preset archives with `e`, trashes with `#`, marks read and unread with `Shift-I` and `Shift-U`, stars (pins) with `s`, and goes to Sent with `g t`. Gmail has no keys for the trash and spam folders, so they are `g #` and `g !`.
+
+### Selecting text
+
+Drag over text to select it. The selection stays in the pane you started in, and in the reader it can run past the screen: keep dragging past the edge, or turn the wheel. Ctrl+C copies it and Esc clears it. Lines that were only wrapped to fit the pane are copied as one line.
+
+Copying uses your terminal's clipboard support (OSC 52). Inside tmux, turn on `set-clipboard`. To use your terminal's own selection instead, hold Shift while you drag.
 
 ### Your own keys
 

@@ -7,15 +7,16 @@ use std::rc::Rc;
 
 use html2text::render::{TaggedLine, TextDecorator};
 use html2text::{Handle, RenderTree, config};
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::classify::{self, LineInfo};
 use crate::layout::{self, Rendered};
 use crate::links::{LinkTable, clean_url, marker};
 use crate::nesting::limit_nesting;
-use crate::plain::PlainDoc;
+use crate::plain::{PlainDoc, is_layout_line, list_marker_len};
 use crate::text::push_clean;
-use crate::width::{LineBuilder, clamp};
-use crate::{BodyNotices, Fold, Link, LinkStyle, Settings, SpanKind, SpanStyle, StyledLine};
+use crate::width::{LineBuilder, clamp, str_width};
+use crate::{BodyNotices, Fold, Join, Link, LinkStyle, Settings, SpanKind, SpanStyle, StyledLine};
 
 /// Prefix html2text puts in front of heading lines, which it does not
 /// annotate. A control character: the cleaner removes it from the input and
@@ -229,6 +230,61 @@ struct RawLine {
     depth: u8,
     /// Bytes of quote prefix at the start of the line text.
     prefix_len: usize,
+    heading: bool,
+    preformatted: bool,
+}
+
+/// How `next` continues `line`, when the break between them looks like one
+/// html2text made to fit `width`.
+///
+/// html2text does not say which breaks are its own. It fills lines
+/// greedily, so its breaks are the ones where the next word would not have
+/// fit. An author's break on a line that happens to be full is taken for a
+/// wrap too. Columns narrower than the page fall short of `width` and are
+/// left alone, as are tables, preformatted text and new list items.
+fn wrap_between(line: &RawLine, next: &RawLine, width: usize) -> Option<Join> {
+    let rule = |r: &RawLine| {
+        r.line
+            .spans
+            .iter()
+            .any(|s| s.style.kind == SpanKind::TableRule)
+    };
+    if line.depth != next.depth
+        || line.heading != next.heading
+        || line.preformatted
+        || next.preformatted
+        || rule(line)
+        || rule(next)
+    {
+        return None;
+    }
+    let (line_text, next_text) = (line.line.text(), next.line.text());
+    let above = line_text.get(line.prefix_len..)?;
+    let below = next_text.get(next.prefix_len..)?;
+    let indent = |s: &str| s.len() - s.trim_start_matches(' ').len();
+    let hang = indent(above) + list_marker_len(above);
+    let words = below.trim_start_matches(' ');
+    if above.trim().is_empty()
+        || words.is_empty()
+        || indent(below) != hang
+        || list_marker_len(below) > 0
+        || is_layout_line(above)
+        || is_layout_line(below)
+    {
+        return None;
+    }
+    // The heading mark took a column that is no longer there.
+    let room = width - usize::from(line.heading).min(width);
+    let used = str_width(&line_text);
+    let content = &above[hang..];
+    let first_word = words.split(' ').next().unwrap_or("");
+    let first_char = first_word.graphemes(true).next().map_or(0, str_width);
+    // A word longer than the line was cut where the line was full.
+    let split = !content.contains(' ') && used + first_char > room;
+    (split || used + 1 + str_width(first_word) > room).then(|| Join {
+        space: !split,
+        prefix: str_width(&next_text[..next.prefix_len]) + hang,
+    })
 }
 
 fn convert(
@@ -290,6 +346,10 @@ fn convert(
         table.add_text(id, &text);
     }
 
+    for i in 1..raw.len() {
+        raw[i].line.join = wrap_between(&raw[i - 1], &raw[i], width);
+    }
+
     // Clamp to the width, then classify the resulting lines.
     let mut lines = Vec::with_capacity(raw.len());
     let mut depths = Vec::with_capacity(raw.len());
@@ -337,6 +397,7 @@ fn convert_line(tagged: &TaggedLine<Vec<Ann>>) -> RawLine {
     let mut in_prefix = true;
     let mut depth = 0u8;
     let mut heading = false;
+    let mut preformatted = false;
     let mut prefix_len = 0usize;
     let mut buf = String::new();
     let mut buf_style = SpanStyle::default();
@@ -353,6 +414,7 @@ fn convert_line(tagged: &TaggedLine<Vec<Ann>>) -> RawLine {
     };
     for ts in tagged.tagged_strings() {
         let base = style_for(&ts.tag);
+        preformatted |= ts.tag.contains(&Ann::Preformat);
         for c in ts.s.chars() {
             if in_prefix {
                 match c {
@@ -403,6 +465,8 @@ fn convert_line(tagged: &TaggedLine<Vec<Ann>>) -> RawLine {
         line,
         depth,
         prefix_len,
+        heading,
+        preformatted,
     }
 }
 

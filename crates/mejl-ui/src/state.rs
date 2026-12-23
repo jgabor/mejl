@@ -38,6 +38,7 @@ use crate::picker::Picker;
 use crate::reader::ReaderDoc;
 use crate::rules::RulesScreen;
 use crate::search::{ResultsList, SearchState};
+use crate::selection::{Press, Selection as TextSelection};
 use crate::settings::SettingsScreen;
 use crate::theme::Theme;
 
@@ -88,6 +89,8 @@ pub struct UiConfig {
     /// Archiving also marks the mail read. The shell applies it when it
     /// plans the archive; the UI only shows the value.
     pub mark_read_on_archive: bool,
+    /// Copy text as soon as the mouse button lets go of it.
+    pub copy_on_select: bool,
 }
 
 /// How much room each list row takes.
@@ -143,6 +146,7 @@ impl Default for UiConfig {
             remote_images: false,
             mark_read_delay: Duration::ZERO,
             mark_read_on_archive: false,
+            copy_on_select: false,
         }
     }
 }
@@ -801,6 +805,9 @@ pub struct AppState {
     pub(crate) perf: PerfStats,
     pub(crate) panes: PaneSizes,
     pub(crate) drag: Option<Splitter>,
+    /// The left button is down and has not moved yet.
+    pub(crate) press: Option<Press>,
+    pub(crate) selection: Option<TextSelection>,
     pub(crate) last_click: Option<(Timestamp, u16, u16)>,
     pub(crate) hits: HitMap,
     pub(crate) last_action: Option<(crate::keymap::Binding, Option<u32>)>,
@@ -857,6 +864,8 @@ impl AppState {
             perf: PerfStats::default(),
             panes: PaneSizes::default(),
             drag: None,
+            press: None,
+            selection: None,
             last_click: None,
             hits: HitMap::default(),
             last_action: None,
@@ -1004,7 +1013,8 @@ impl AppState {
 
     /// When the shell should next wake the UI with `Msg::Tick`, if ever:
     /// the earliest of toast expiry, the next second of an undo send
-    /// countdown, a draft autosave and a delayed mark-read. The status
+    /// countdown, a draft autosave, a delayed mark-read and the next step
+    /// of a selection dragged past the reader's edge. The status
     /// clock needs its own tick each second while
     /// [`AppState::shows_clock`] is true.
     pub fn next_wakeup(&self) -> Option<Timestamp> {
@@ -1027,6 +1037,7 @@ impl AppState {
         if let Some((_, at)) = &self.mark_read_at {
             times.push(*at);
         }
+        times.extend(self.selection.as_ref().and_then(|s| s.scroll_at));
         if let Some((_, at)) = self.countdown() {
             let next = now
                 .checked_add(jiff::SignedDuration::from_secs(1))

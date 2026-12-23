@@ -119,6 +119,7 @@ style_names! {
     PopupGroup => "popup.group", "Group headings in popups.";
     PopupCursor => "popup.cursor", "Highlighted popup row.";
     HelpMatch => "help.match", "Filter matches in help.";
+    Selection => "selection", "Patched over text selected with the mouse.";
 }
 
 impl fmt::Display for StyleName {
@@ -389,7 +390,7 @@ impl Theme {
             }
             N::ScrollThumb | N::ReaderCollapsed => s(),
             N::SidebarCount => s().add_modifier(Modifier::BOLD),
-            N::SidebarCursor | N::ListCursor | N::PopupCursor => {
+            N::SidebarCursor | N::ListCursor | N::PopupCursor | N::Selection => {
                 s().add_modifier(Modifier::REVERSED)
             }
             N::ListUnreadMarker | N::ReaderMarker => acc.add_modifier(Modifier::BOLD),

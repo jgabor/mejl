@@ -443,6 +443,93 @@ fn author_text_starting_with_gt_is_not_a_quote() {
     assert_eq!(body.lines[0].spans[0].style.kind, SpanKind::Normal);
 }
 
+/// The text with every wrap undone.
+fn unwrapped(body: &RenderedBody) -> String {
+    let mut out = String::new();
+    for (i, line) in body.lines.iter().enumerate() {
+        let text = line.text();
+        match line.join {
+            Some(j) => {
+                if j.space {
+                    out.push(' ');
+                }
+                // Prefixes are ASCII, so columns are bytes.
+                out.push_str(&text[j.prefix.min(text.len())..]);
+            }
+            None => {
+                if i > 0 {
+                    out.push('\n');
+                }
+                out.push_str(&text);
+            }
+        }
+    }
+    out
+}
+
+const PROSE: &str = "The garden club meets on Thursday to agree on the plot rota, \
+    and everyone who wants a plot by the river should write to Imogen before then.";
+
+#[test]
+fn wrapped_plain_text_can_be_joined_again() {
+    let quoted = format!("Hello,\n\n{PROSE}\n\n> {PROSE}\n>\n> - one\n> - two\n\nBye");
+    let url = format!(
+        "See https://example.com/{} for more.",
+        "abcdefghij/".repeat(9)
+    );
+    let mut o = opts(20);
+    o.link_style = LinkStyle::Inline;
+    o.fold_quotes = false;
+    for width in [12, 20, 33, 47, 80] {
+        o.width = width;
+        assert_eq!(unwrapped(&render_plain(&quoted, &o)), quoted, "{width}");
+        assert_eq!(unwrapped(&render_plain(&url, &o)), url, "{width}");
+    }
+}
+
+#[test]
+fn footnote_urls_can_be_joined_again() {
+    let url = format!("https://example.com/{}", "abcdefghij/".repeat(9));
+    let body = render_plain(&format!("Go to {url}"), &opts(30));
+    assert!(unwrapped(&body).ends_with(&format!("\n[1] {url}")));
+}
+
+#[test]
+fn wrapped_html_can_be_joined_again() {
+    let html = format!(
+        "<h2>{PROSE}</h2><p>{PROSE}</p><p>Kind regards<br>Imogen</p>\
+         <blockquote><p>{PROSE}</p></blockquote>\
+         <ul><li>{PROSE}</li><li>{PROSE}</li></ul>\
+         <table role=\"presentation\"><tr><td>{PROSE}</td></tr></table>\
+         <p>https://example.com/{}</p>",
+        "abcdefghij/".repeat(9)
+    );
+    let mut o = opts(30);
+    o.fold_quotes = false;
+    for width in [24, 30, 41, 57, 80] {
+        o.width = width;
+        let text = unwrapped(&render_html(&html, &o));
+        let count = text.lines().filter(|l| l.ends_with(PROSE)).count();
+        assert_eq!(count, 6, "{width}:\n{text}");
+        assert!(text.contains(&format!("\n> {PROSE}\n")), "{width}:\n{text}");
+        assert!(text.contains("Kind regards\nImogen"), "{width}:\n{text}");
+        assert!(text.contains(&"abcdefghij/".repeat(9)), "{width}:\n{text}");
+    }
+}
+
+#[test]
+fn tables_and_preformatted_text_are_never_joined() {
+    let html = "<table><tr><th>Item</th><th>Note</th></tr>\
+        <tr><td>Spade with a long handle</td><td>Needs a new grip soon</td></tr></table>\
+        <pre>one two three four five six\nseven eight nine ten eleven</pre>";
+    let body = render_html(html, &opts(26));
+    assert!(
+        body.lines.iter().all(|l| l.join.is_none()),
+        "{}",
+        dump(&body)
+    );
+}
+
 #[test]
 fn headings_and_emphasis_map_to_styles() {
     let body = render_html(

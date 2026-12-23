@@ -108,7 +108,7 @@ impl MailView<'_> {
             r.width.saturating_sub(2),
             r.height.saturating_sub(2),
         ));
-        p.hits.push(r, HitTarget::Popup);
+        p.hits.push_popup(r);
         let border = p.style(StyleName::PopupBorder);
         p.frame_box(r, border, false);
         let right = r.right().saturating_sub(1);

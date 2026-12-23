@@ -34,10 +34,12 @@ pub enum Row {
     MarkRead,
     /// Mark read when archiving.
     MarkReadOnArchive,
+    /// Copy on select.
+    CopyOnSelect,
 }
 
 /// Rows in screen order.
-pub const ROWS: [Row; 8] = [
+pub const ROWS: [Row; 9] = [
     Row::Theme,
     Row::Preset,
     Row::Density,
@@ -46,6 +48,7 @@ pub const ROWS: [Row; 8] = [
     Row::RemoteImages,
     Row::MarkRead,
     Row::MarkReadOnArchive,
+    Row::CopyOnSelect,
 ];
 
 const UNDO_STEPS: [u64; 5] = [0, 5, 10, 20, 30];
@@ -63,6 +66,7 @@ impl Row {
             Row::RemoteImages => "Remote images",
             Row::MarkRead => "Mark read",
             Row::MarkReadOnArchive => "Archive reads",
+            Row::CopyOnSelect => "Copy on select",
         }
     }
 
@@ -81,6 +85,7 @@ impl Row {
             Row::MarkReadOnArchive => {
                 "archiving a conversation also marks it read; undo brings it back unread"
             }
+            Row::CopyOnSelect => "copy selected text without Ctrl+C",
         }
     }
 
@@ -101,6 +106,7 @@ impl Row {
             Row::UndoSend => secs(c.undo_send),
             Row::RemoteImages => on_off(c.remote_images),
             Row::MarkReadOnArchive => on_off(c.mark_read_on_archive),
+            Row::CopyOnSelect => on_off(c.copy_on_select),
             Row::MarkRead => {
                 if c.mark_read_delay.is_zero() {
                     "on open".to_owned()
@@ -148,6 +154,7 @@ impl Row {
             ))),
             Row::RemoteImages => Setting::RemoteImages(!c.remote_images),
             Row::MarkReadOnArchive => Setting::MarkReadOnArchive(!c.mark_read_on_archive),
+            Row::CopyOnSelect => Setting::CopyOnSelect(!c.copy_on_select),
             Row::MarkRead => Setting::MarkReadDelay(Duration::from_secs(cycle(
                 &MARK_READ_STEPS,
                 c.mark_read_delay.as_secs(),
@@ -208,6 +215,11 @@ mod tests {
         assert_eq!(
             Row::MarkReadOnArchive.step(&c, true),
             Setting::MarkReadOnArchive(true)
+        );
+        assert_eq!(Row::CopyOnSelect.value(&c), "off");
+        assert_eq!(
+            Row::CopyOnSelect.step(&c, true),
+            Setting::CopyOnSelect(true)
         );
         assert_eq!(Row::PreferHtml.step(&c, true), Setting::PreferHtml(true));
         assert_eq!(Row::RemoteImages.value(&c), "off");

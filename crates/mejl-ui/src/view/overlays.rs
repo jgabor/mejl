@@ -25,7 +25,7 @@ impl MailView<'_> {
     pub(super) fn sidebar_overlay(&self, p: &mut Painter<'_>, r: Rect) {
         p.hits.push(self.layout.frame, HitTarget::Backdrop);
         p.clear(inner_of(r));
-        p.hits.push(r, HitTarget::Popup);
+        p.hits.push_popup(r);
         let border = p.style(StyleName::PopupBorder);
         p.frame_box(r, border, true);
         let inner = Rect::new(
@@ -166,7 +166,7 @@ impl MailView<'_> {
             .max(frame.y);
         let r = Rect::new(px, py, pw, ph);
         p.clear(inner_of(r));
-        p.hits.push(r, HitTarget::Popup);
+        p.hits.push_popup(r);
         let border = p.style(StyleName::PopupBorder);
         p.frame_box(r, border, true);
         let title = format!("{seq}  {}", km.prefix_label(&seq));
@@ -243,7 +243,7 @@ impl MailView<'_> {
         p.hits
             .push(Rect::new(0, 0, size.0, size.1), HitTarget::Backdrop);
         p.clear(r);
-        p.hits.push(r, HitTarget::Popup);
+        p.hits.push_popup(r);
         let border = p.style(StyleName::PopupBorder);
         p.frame_box(r, border, true);
         let title = format!("Keys: {}", help.context.name());
@@ -381,10 +381,12 @@ impl MailView<'_> {
             )]);
         }
         lines.push(Vec::new());
-        lines.push(vec![(
-            "Hold Shift to select text with the mouse in most terminals.".to_owned(),
-            StyleName::Dim,
-        )]);
+        for line in [
+            "Drag to select text, then Ctrl+C to copy it.",
+            "Hold Shift for your terminal's own selection.",
+        ] {
+            lines.push(vec![(line.to_owned(), StyleName::Dim)]);
+        }
         let body_h = usize::from(inner.height - 2);
         let max_scroll = lines.len().saturating_sub(body_h);
         let scroll = help.scroll.min(max_scroll);
@@ -406,7 +408,7 @@ impl MailView<'_> {
         p.hits
             .push(Rect::new(0, 0, s.size.0, s.size.1), HitTarget::Backdrop);
         p.clear(r);
-        p.hits.push(r, HitTarget::Popup);
+        p.hits.push_popup(r);
         let border = p.style(StyleName::PopupBorder);
         p.frame_box(r, border, true);
         p.title(

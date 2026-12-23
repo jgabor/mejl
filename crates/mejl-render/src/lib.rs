@@ -129,6 +129,21 @@ pub struct Span {
 pub struct StyledLine {
     /// The spans, left to right. Adjacent spans have different styles.
     pub spans: Vec<Span>,
+    /// Set when this line continues the line above: the break between them
+    /// comes from wrapping, not from the author.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join: Option<Join>,
+}
+
+/// How to undo the wrap in front of a line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Join {
+    /// A space was dropped at the break. `false` inside a split word, such
+    /// as a long URL.
+    pub space: bool,
+    /// Columns of repeated quote prefix or hanging indent at the start of
+    /// this line.
+    pub prefix: usize,
 }
 
 impl StyledLine {
