@@ -24,7 +24,7 @@ Date: 2026-10-23. This doc synthesizes the six research docs in this folder. It 
 
 - **Policy gates a public release, not the code.** Fastmail's API Developer Policy forbids "Using unpublished APIs" and using the API "to replicate or compete with core products" (verified: [fastmail-platform.md](fastmail-platform.md)). Its dev docs say distributed apps "should implement OAuth" and that API tokens are "for testing purposes, or building an app for just yourself" (verified: same). So mejl can be built and used personally with an API token today, but a public release should wait for Fastmail's written answer on the compete clause, token use and a rules API (inferred).
 - **Auth:** API token paste first (works today on Standard and Professional plans). OAuth with PKCE and a `127.0.0.1` loopback redirect next, via the open dynamic registration that Fastmail's discovery metadata advertises but nobody has tested (unverified). Secrets go in the OS keyring, with a `token_command` fallback (inferred).
-- **Stack:** ratatui 0.30.2, crossterm 0.29.0, tokio 1.54.1, reqwest 0.13.5 with sse-stream 0.3.0, rusqlite 0.40.2 (bundled, FTS5), html2text 0.17.4, nucleo-matcher 0.3.1, keyring 4.2.0, jiff 0.2.38. A thin custom JMAP client on reqwest and serde, because no crate supports MaskedEmail or vendor methods (verified: [rust-crates.md](rust-crates.md)).
+- **Stack:** ratatui 0.30.2, crossterm 0.29.0, tokio 1.54.1, reqwest 0.13.5 with an in-house event stream parser, rusqlite 0.40.2 (bundled, FTS5), html2text 0.17.4, nucleo-matcher 0.3.1, keyring 4.2.0, jiff 0.2.38. A thin custom JMAP client on reqwest and serde, because no crate supports MaskedEmail or vendor methods (verified: [rust-crates.md](rust-crates.md)).
 - **Three decisions are needed before code lands:** the license (MIT/Apache rules out sieve-rs, which is AGPL-3.0-only), whether to support Basic-plan users (no API tokens; OAuth unknown), and when to write to Fastmail. These are the user's calls. This doc recommends answers but does not make them.
 
 ## Guiding principles
@@ -405,7 +405,7 @@ Masked Email over open-registered OAuth is an open question: `dev/maskedemail` i
 
 ### Secret storage
 
-- keyring 4.2.0 with the default `v1` feature: macOS Keychain, Windows, Secret Service (verified: probe build). Tokens held in memory as `secrecy::SecretString` 0.10.3, never in logs.
+- keyring 4.2.0 with the default `v1` feature: macOS Keychain, Windows, Secret Service (verified: probe build). Tokens are held in memory in mejl's own `Secret` type, which prints as `[redacted]`, so they never reach the logs.
 - Fallback for systems with no Secret Service (headless Linux, containers): a `token_command` in config, for example `pass show fastmail/mejl`, read at startup (inferred, after aerc-style credential commands).
 - No plain-text token in the config file. If the user insists, mejl refuses and points to `token_command` (inferred).
 - `mejl logout` revokes the OAuth grant, deletes keyring entries, `cache.db` and, after a confirm, `state.db`. This also covers the Developer Policy's data-deletion duty for a local app (inferred reading of the 14-business-days rule in [fastmail-platform.md](fastmail-platform.md)).
@@ -420,16 +420,16 @@ All versions from [rust-crates.md](rust-crates.md) (verified there against crate
 | Text editing | mejl's own body editor (`mejl-ui` `compose/editor.rs`), tui-input 0.15.5 | Built after ratatui-textarea re-wrapped the whole buffer on every edit (10 ms per key at 5000 lines). ratatui-textarea stays as a dev-dependency, the reference its tests compare against |
 | Sidebar tree | tui-tree-widget 0.24.1 | |
 | Runtime and HTTP | tokio 1.54.1, futures 0.3.34, reqwest 0.13.5 (rustls, http2, json, stream, gzip) | aws-lc-rs needs a C toolchain. ring not measured |
-| Push | sse-stream 0.3.0 | Not reqwest-eventsource, which pins reqwest 0.12 |
+| Push | In-house `text/event-stream` parser (`mejl-jmap`) | Not reqwest-eventsource, which pins reqwest 0.12 |
 | JSON | serde 1.0.229, serde_json 1.0.154 | |
-| Mail | mail-parser 0.11.9, linkify 0.11.0. Later: mail-builder 1.0.0 | JMAP parses bodies server-side. mail-parser is for raw source and attached messages |
+| Mail | linkify 0.11.0. Later: mail-parser 0.11.9, mail-builder 1.0.0 | JMAP parses bodies server-side. mail-parser would be for raw source and attached messages |
 | HTML | html2text 0.17.4. Later: lol_html 3.0.2, ammonia 4.2.4 | |
 | Store and search | rusqlite 0.40.2 (`bundled`, FTS5). Later: tantivy 0.27.0 | |
 | Fuzzy | nucleo-matcher 0.3.1 | MPL-2.0, fine unmodified |
 | Config and paths | toml 1.1.8, etcetera 0.11.0. Later: toml_edit 0.25.17, clap 4.6.7, crokey 1.5.1 | |
-| Secrets | keyring 4.2.0, secrecy 0.10.3 | keyring costs about 3 MB and 65 crates (measured) |
+| Secrets | keyring 4.2.0 | keyring costs about 3 MB and 65 crates (measured) |
 | Dates | jiff 0.2.38 (`serde`) | |
-| Errors and logs | anyhow 1.0.104, thiserror 2.0.21, tracing 0.1.44, tracing-subscriber 0.3.23, tracing-appender 0.2.5 | |
+| Errors and logs | thiserror 2.0.21, tracing 0.1.44, tracing-subscriber 0.3.23, tracing-appender 0.2.5 | |
 | OS integration | open 5.4.5, arboard 3.7.0. Later: notify-rust 4.18.2 | A copy goes to both arboard and OSC 52, since OSC 52 never says whether it worked. Over SSH only OSC 52 |
 | Images (later) | ratatui-image 11.1.0 with `default-features = false` | Default features need libchafa |
 | Tests and benches | insta 1.49.0, divan 0.1.21, ratatui `TestBackend`. Later: vt100 0.18.1 | |

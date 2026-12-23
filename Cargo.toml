@@ -33,7 +33,6 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "
 tokio-util = "0.7.20"
 futures = "0.3.34"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "json", "stream", "gzip"] }
-sse-stream = "0.3.0"
 bytes = "1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -41,11 +40,8 @@ serde_json = "1.0.154"
 # Mail and HTML
 # Sanitizes HTML before "Open in browser".
 ammonia = "4.2.4"
-mail-parser = "0.11.9"
-mail-builder = "1.0.0"
 html2text = "0.17.4"
 linkify = "0.11.0"
-pulldown-cmark = { version = "0.13.0", default-features = false, features = ["html"] }
 mime_guess = "2"
 
 # Cache and search
@@ -59,12 +55,10 @@ toml = "1.1.8"
 toml_edit = "0.25.17"
 etcetera = "0.11.0"
 keyring = "4.2.0"
-secrecy = "0.10.3"
 clap = { version = "4.6.7", features = ["derive"] }
 
 # Misc
 jiff = { version = "0.2.38", features = ["serde"] }
-anyhow = "1.0.104"
 thiserror = "2.0.21"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
