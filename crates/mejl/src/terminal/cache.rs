@@ -302,7 +302,7 @@ mod tests {
             kitty_env().with("TERM_PROGRAM_VERSION", "0.50.0"),
             kitty_env().with("TERM", "xterm-256color"),
             kitty_env().with("TMUX", "/tmp/tmux-1/default,1,0"),
-            kitty_env().with("SSH_TTY", "/dev/pts/1"),
+            kitty_env().with("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22"),
         ] {
             let mut caps = timed_out(&other);
             apply(&mut caps, &other, &path);
@@ -375,7 +375,9 @@ mod tests {
 
     #[test]
     fn key_names_every_part() {
-        let env = kitty_env().with("TMUX", "x").with("SSH_TTY", "/dev/pts/2");
+        let env = kitty_env()
+            .with("TMUX", "x")
+            .with("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22");
         let caps = super::super::probe::from_env(&env);
         assert_eq!(
             key(&caps, &env),

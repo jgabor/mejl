@@ -31,8 +31,9 @@ pub mod var {
     pub const ZELLIJ: &str = "ZELLIJ";
     /// Set inside GNU screen.
     pub const STY: &str = "STY";
-    /// Set in an SSH session with a terminal.
-    pub const SSH_TTY: &str = "SSH_TTY";
+    /// Set in an SSH session. tmux updates it on every attach, unlike
+    /// `SSH_TTY`, which keeps the value from when the server started.
+    pub const SSH_CONNECTION: &str = "SSH_CONNECTION";
     /// Preferred full-screen editor.
     pub const VISUAL: &str = "VISUAL";
     /// Fallback editor.
@@ -50,7 +51,7 @@ pub mod var {
         TMUX,
         ZELLIJ,
         STY,
-        SSH_TTY,
+        SSH_CONNECTION,
         VISUAL,
         EDITOR,
     ];
