@@ -710,27 +710,70 @@ impl ReplySource for TtySource {
         timeout: Duration,
     ) -> std::io::Result<Option<usize>> {
         use std::io::Read;
-        use std::os::fd::AsRawFd;
+        use std::os::fd::AsFd;
 
-        let mut pfd = libc::pollfd {
-            fd: self.tty.as_raw_fd(),
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        let ms = libc::c_int::try_from(timeout.as_millis().max(1)).unwrap_or(libc::c_int::MAX);
-        // SAFETY: one valid pollfd for a descriptor `self.tty` keeps open.
-        let rc = unsafe { libc::poll(&mut pfd, 1, ms) };
-        if rc < 0 {
-            let err = std::io::Error::last_os_error();
-            if err.kind() == std::io::ErrorKind::Interrupted {
-                return Ok(None);
-            }
-            return Err(err);
+        match wait_readable(self.tty.as_fd(), timeout) {
+            Ok(true) => self.tty.read(buf).map(Some),
+            Ok(false) => Ok(None),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => Ok(None),
+            Err(e) => Err(e),
         }
-        if rc == 0 {
-            return Ok(None);
-        }
-        self.tty.read(buf).map(Some)
+    }
+}
+
+/// Waits up to `timeout` until a read from `fd` would not block.
+#[cfg(all(unix, not(target_vendor = "apple")))]
+fn wait_readable(fd: std::os::fd::BorrowedFd<'_>, timeout: Duration) -> std::io::Result<bool> {
+    use std::os::fd::AsRawFd;
+
+    let mut pfd = libc::pollfd {
+        fd: fd.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let ms = libc::c_int::try_from(timeout.as_millis().max(1)).unwrap_or(libc::c_int::MAX);
+    // SAFETY: one valid pollfd for a descriptor the borrow keeps open.
+    match unsafe { libc::poll(&mut pfd, 1, ms) } {
+        rc if rc < 0 => Err(std::io::Error::last_os_error()),
+        rc => Ok(rc > 0),
+    }
+}
+
+/// Waits up to `timeout` until a read from `fd` would not block.
+///
+/// `poll` on macOS does not support `/dev/tty`: it returns `POLLNVAL` at
+/// once, and the read after it then blocks for as long as the terminal is
+/// silent. `select` works.
+#[cfg(target_vendor = "apple")]
+fn wait_readable(fd: std::os::fd::BorrowedFd<'_>, timeout: Duration) -> std::io::Result<bool> {
+    use std::os::fd::AsRawFd;
+
+    let fd = fd.as_raw_fd();
+    if usize::try_from(fd).map_or(true, |fd| fd >= libc::FD_SETSIZE) {
+        return Err(std::io::Error::other("too many open files for select"));
+    }
+    let mut left = libc::timeval {
+        tv_sec: libc::time_t::try_from(timeout.as_secs()).unwrap_or(libc::time_t::MAX),
+        // Below a million, so it fits. Not zero, which would only peek.
+        tv_usec: timeout.subsec_micros().max(1) as libc::suseconds_t,
+    };
+    // SAFETY: fd_set is plain data, FD_ZERO initialises it, `fd` is open
+    // and below FD_SETSIZE, and null means no write or error set.
+    let rc = unsafe {
+        let mut set: libc::fd_set = std::mem::zeroed();
+        libc::FD_ZERO(&mut set);
+        libc::FD_SET(fd, &mut set);
+        libc::select(
+            fd + 1,
+            &mut set,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut left,
+        )
+    };
+    match rc {
+        rc if rc < 0 => Err(std::io::Error::last_os_error()),
+        rc => Ok(rc > 0),
     }
 }
 

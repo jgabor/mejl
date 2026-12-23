@@ -371,22 +371,32 @@ fn paused_input_leaves_every_key_to_the_editor() {
     run.finish();
 }
 
+/// Makes the child's `/dev/tty`, which the probe opens, the pty.
+fn own_terminal(cmd: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: only async-signal-safe calls between fork and exec. A new
+    // session, then the pty (already stdin) as its controlling terminal.
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setsid() < 0 || libc::ioctl(0, libc::TIOCSCTTY as _, 0) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+}
+
+/// On macOS the probe once waited until a key was pressed.
+#[test]
+fn a_terminal_that_never_answers_does_not_hold_up_the_start() {
+    let run = Running::start_with("silent_probe", own_terminal);
+    run.output.wait_for("<done>");
+    run.finish();
+}
+
 #[test]
 fn late_probe_replies_never_reach_the_input() {
-    let run = Running::start_with("probe", |cmd| {
-        use std::os::unix::process::CommandExt;
-        // SAFETY: only async-signal-safe calls between fork and exec. A new
-        // session, then the pty (already stdin) as its controlling terminal,
-        // so the probe's `/dev/tty` is the pty.
-        unsafe {
-            cmd.pre_exec(|| {
-                if libc::setsid() < 0 || libc::ioctl(0, libc::TIOCSCTTY as _, 0) < 0 {
-                    return Err(std::io::Error::last_os_error());
-                }
-                Ok(())
-            });
-        }
-    });
+    let run = Running::start_with("probe", own_terminal);
     // A slow terminal that never answers DA1: half a reply well before the
     // 150 ms timeout, the rest well after it but inside the drain's cap.
     run.output.wait_for("\x1b[c");
@@ -469,6 +479,13 @@ fn pty_child() {
             say("<ok>");
             drop(input);
             drop(guard);
+        }
+        "silent_probe" => {
+            let (replies, status) =
+                terminal::probe::probe_tty(terminal::probe::DEFAULT_TIMEOUT).unwrap();
+            assert_eq!(status, terminal::probe::ProbeStatus::TimedOut);
+            assert_eq!(replies, terminal::probe::ProbeReplies::default());
+            say("<done>");
         }
         "probe" => {
             let (replies, status) =
