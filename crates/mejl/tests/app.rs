@@ -209,8 +209,31 @@ fn oauth_login(http: &HttpHandle, rt: &tokio::runtime::Runtime, scopes: &[&str])
     })
 }
 
+/// Raises the soft limit on open files. Every harness holds its own store,
+/// runtimes and sockets, and running them side by side comes close to the
+/// 256 files macOS allows by default.
+#[cfg(unix)]
+fn raise_file_limit() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let mut limit = libc::rlimit {
+            rlim_cur: 0,
+            rlim_max: 0,
+        };
+        // SAFETY: both calls get a valid rlimit. A refusal changes nothing.
+        unsafe {
+            if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) == 0 && limit.rlim_cur < 2048 {
+                limit.rlim_cur = limit.rlim_max.min(2048);
+                libc::setrlimit(libc::RLIMIT_NOFILE, &limit);
+            }
+        }
+    });
+}
+
 impl Harness {
     fn with(setup: Setup, w: u16, h: u16) -> Harness {
+        #[cfg(unix)]
+        raise_file_limit();
         let Setup {
             server,
             engine,
