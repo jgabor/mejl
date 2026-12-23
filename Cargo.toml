@@ -70,6 +70,8 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 tracing-appender = "0.2.5"
 open = "5.4.5"
+# The desktop clipboard, next to OSC 52. Text only.
+arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
 sha2 = "0.10"
 base64 = "0.22"
 getrandom = "0.4"

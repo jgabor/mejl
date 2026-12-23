@@ -226,6 +226,7 @@ fn run_inside(inside: Inside<'_>, rx: &events::LoopReceiver<AppEvent>) -> Result
         Some(input),
         EditorCommand::from_env(env),
         caps.synchronized_output == Support::Yes,
+        caps.ssh,
     );
     let terminal = Terminal::new(CrosstermBackend::new(io::stdout()))
         .map_err(|e| failure("cannot draw on the terminal", e))?;

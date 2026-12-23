@@ -135,10 +135,12 @@ impl Capabilities {
         self.multiplexer != Some(Multiplexer::Screen)
     }
 
-    /// Plain words about OSC 52 for `mejl doctor`, since no terminal can be
-    /// asked whether it allows clipboard writes.
+    /// Plain words about copying for `mejl doctor`. No terminal can be
+    /// asked whether it allows clipboard writes, which matters over SSH,
+    /// where OSC 52 is the only way.
     pub fn clipboard_note(&self) -> &'static str {
         match self.multiplexer {
+            _ if !self.ssh => "the desktop clipboard, and OSC 52 through the terminal",
             Some(Multiplexer::Tmux) => {
                 "OSC 52 through tmux needs `set -g set-clipboard on` in tmux.conf"
             }

@@ -275,7 +275,7 @@ Design notes for mejl (inferred):
 | [human-panic](https://crates.io/crates/human-panic) | 2.0.8 | 2026-04-02 | MIT OR Apache-2.0 | Later | Friendly crash report file. |
 | [notify-rust](https://crates.io/crates/notify-rust) | 4.18.2 | 2026-10-07 | MIT OR Apache-2.0 | Later | Desktop notifications. Uses zbus on Linux (shared with keyring's Secret Service store, inferred from both using zbus 5) and mac-notification-sys on macOS (verified: crates.io deps). |
 | [arboard](https://crates.io/crates/arboard) | 3.7.0 | 2026-10-15 | MIT OR Apache-2.0 | Alt | System clipboard by 1Password (X11, Wayland via `wayland-data-control`, macOS, Windows). Does not work over SSH. |
-| crossterm `osc52` feature | 0.29.0 | 2025-04-05 | MIT | **Pick** | `crossterm::clipboard::CopyToClipboard::to_clipboard_from(..)` writes OSC 52, which works over SSH and tmux if the terminal allows it (verified: probe build; terminal behavior (inferred)). Use OSC 52 by default and arboard as a fallback. |
+| crossterm `osc52` feature | 0.29.0 | 2025-04-05 | MIT | **Pick** | `crossterm::clipboard::CopyToClipboard::to_clipboard_from(..)` writes OSC 52, which works over SSH and tmux if the terminal allows it (verified: probe build; terminal behavior (inferred)). mejl uses both: OSC 52 gives no answer, so a fallback would never know to run. |
 | [osc52](https://crates.io/crates/osc52) | 0.1.0 | 2023-08-11 | GPL-3.0-only | Avoid (license) | GPL, and replaced by crossterm's feature. |
 | [copypasta](https://crates.io/crates/copypasta) | 0.10.2 | 2025-04-25 | MIT / Apache-2.0 | Avoid | Alacritty's clipboard. arboard is more active. |
 | [open](https://crates.io/crates/open) | 5.4.5 | 2026-10-22 | MIT | **Pick** | Opens URLs and attachments with the system handler. Used by himalaya (verified: crates.io deps). |
@@ -387,7 +387,7 @@ open = "5.4.5"
 # lol_html = "3.0.2"                     # HTML pre-clean pass
 # ratatui-image = { version = "11.1.0", default-features = false, features = ["crossterm", "image-defaults"] }
 # notify-rust = "4.18.2"
-# arboard = "3.7.0"                      # clipboard fallback when OSC 52 is unavailable
+# arboard = "3.7.0"                      # desktop clipboard, used next to OSC 52
 # toml_edit = "0.25.17"                  # write config without losing comments
 # clap = { version = "4.6.7", features = ["derive"] }
 # tokio-util = "0.7.20"                  # CancellationToken
