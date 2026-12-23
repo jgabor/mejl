@@ -430,7 +430,7 @@ All versions from [rust-crates.md](rust-crates.md) (verified there against crate
 | Secrets | keyring 4.2.0, secrecy 0.10.3 | keyring costs about 3 MB and 65 crates (measured) |
 | Dates | jiff 0.2.38 (`serde`) | |
 | Errors and logs | anyhow 1.0.104, thiserror 2.0.21, tracing 0.1.44, tracing-subscriber 0.3.23, tracing-appender 0.2.5 | |
-| OS integration | open 5.4.5. Later: arboard 3.7.0, notify-rust 4.18.2 | OSC 52 first, arboard as fallback |
+| OS integration | open 5.4.5, arboard 3.7.0. Later: notify-rust 4.18.2 | A copy goes to both arboard and OSC 52, since OSC 52 never says whether it worked. Over SSH only OSC 52 |
 | Images (later) | ratatui-image 11.1.0 with `default-features = false` | Default features need libchafa |
 | Tests and benches | insta 1.49.0, divan 0.1.21, ratatui `TestBackend`. Later: vt100 0.18.1 | |
 | Profiling | tracing-chrome 0.7.2, tracing-tracy 0.12.0 | Versions from [terminal-ux.md](terminal-ux.md), not in the probe |

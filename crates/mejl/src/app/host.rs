@@ -10,8 +10,8 @@ use crossterm::QueueableCommand;
 use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 
 use crate::input::InputThread;
+use crate::terminal::clipboard::{self, Desktop, SystemClipboard};
 use crate::terminal::editor::{self, EditorCommand};
-use crate::terminal::osc;
 
 /// The app's side effects outside the UI.
 pub trait Host {
@@ -46,6 +46,8 @@ pub struct TerminalHost {
     input: Option<InputThread>,
     editor: EditorCommand,
     synchronized: bool,
+    /// `None` over SSH, where the desktop is not the user's.
+    desktop: Option<Desktop>,
 }
 
 impl std::fmt::Debug for TerminalHost {
@@ -59,19 +61,20 @@ impl std::fmt::Debug for TerminalHost {
 impl TerminalHost {
     /// A host for the terminal. `input` is paused while the editor runs, so
     /// the editor gets every key. `synchronized` wraps frames in mode 2026
-    /// so the terminal shows each frame whole.
-    pub fn new(input: Option<InputThread>, editor: EditorCommand, synchronized: bool) -> Self {
+    /// so the terminal shows each frame whole. `ssh` leaves copying to the
+    /// terminal alone, since the clipboard here is another machine's.
+    pub fn new(
+        input: Option<InputThread>,
+        editor: EditorCommand,
+        synchronized: bool,
+        ssh: bool,
+    ) -> Self {
         TerminalHost {
             input,
             editor,
             synchronized,
+            desktop: (!ssh).then(Desktop::default),
         }
-    }
-
-    fn write(bytes: &[u8]) -> io::Result<()> {
-        let mut out = io::stdout();
-        out.write_all(bytes)?;
-        out.flush()
     }
 }
 
@@ -101,8 +104,8 @@ impl Host for TerminalHost {
     }
 
     fn copy(&mut self, text: &str) -> Result<(), String> {
-        let seq = osc::osc52_copy(text).map_err(|e| e.to_string())?;
-        Self::write(seq.as_bytes()).map_err(|e| format!("cannot write to the terminal: {e}"))
+        let desktop = self.desktop.as_mut().map(|d| d as &mut dyn SystemClipboard);
+        clipboard::copy(&mut io::stdout(), desktop, text)
     }
 
     fn edit(&mut self, text: &str) -> Result<String, String> {

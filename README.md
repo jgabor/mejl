@@ -131,7 +131,7 @@ Prefer Gmail's keys or vim keys? Set `preset = "gmail"` or `preset = "vim"`. Gma
 
 Drag over text to select it. The selection stays in the pane you started in, and in the reader it can run past the screen: keep dragging past the edge, or turn the wheel. Ctrl+C copies it and Esc clears it. Lines that were only wrapped to fit the pane are copied as one line.
 
-Copying uses your terminal's clipboard support (OSC 52). Inside tmux, turn on `set-clipboard`. To use your terminal's own selection instead, hold Shift while you drag.
+mejl copies to your desktop's clipboard, and also through the terminal (OSC 52). Over SSH only the terminal can do it, and inside tmux that needs `set -g set-clipboard on`. To use your terminal's own selection instead, hold Shift while you drag.
 
 ### Your own keys
 

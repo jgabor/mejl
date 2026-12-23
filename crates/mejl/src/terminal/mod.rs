@@ -21,6 +21,7 @@
 //! the editor's keystrokes.
 
 pub mod cache;
+pub mod clipboard;
 pub mod editor;
 pub mod osc;
 pub mod probe;

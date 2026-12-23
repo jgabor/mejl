@@ -99,7 +99,7 @@ Legacy-encoding traps that the default keymap must avoid (inferred from how C0 c
 |---|---|---|
 | Keys in tmux | Default `extended-keys off`, so Ctrl+Enter, Ctrl+Shift combos and Esc disambiguation are lost. `extended-keys-format` defaults to `xterm`; `csi-u` exists since 3.5 (verified: options-table.c, CHANGES) | Full legacy-safe keymap. Docs snippet: `set -g extended-keys on`, `set -g extended-keys-format csi-u` |
 | Focus in tmux | `focus-events off` by default (verified) | Do not rely on focus for correctness. Snippet: `set -g focus-events on` |
-| Clipboard in tmux | `set-clipboard external` (default) "will attempt to set the terminal clipboard but ignore attempts by applications" (verified: tmux.1) | Snippet: `set -g set-clipboard on`. Fallback: `arboard` when running locally with a display server |
+| Clipboard in tmux | `set-clipboard external` (default) "will attempt to set the terminal clipboard but ignore attempts by applications" (verified: tmux.1) | Snippet: `set -g set-clipboard on`. `arboard` also gets every copy when running locally with a display server, because a dropped OSC 52 cannot be noticed |
 | Sync output in tmux | Supported for apps since 3.7, but the DECRQM reply reflects tmux, not the outer terminal ([#5470](https://github.com/tmux/tmux/issues/5470)) | Fine to use: tmux itself redraws atomically to the outer terminal when it can (inferred) |
 | Images in tmux | kitty graphics needs `allow-passthrough on` (default off) and Unicode placeholders; sixel needs a tmux built with `--enable-sixel` (verified) | Default to text placeholders inside tmux. Images are opt-in |
 | Hyperlinks in tmux | OSC 8 supported since 3.4 (verified) | OK |
